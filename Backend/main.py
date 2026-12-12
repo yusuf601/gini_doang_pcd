@@ -52,15 +52,21 @@ async def predict(request: Request):
         image = form.get("image")
         if not isinstance(image, UploadFile):
             raise HTTPException(422, "Pilih satu berkas foto.")
-        if not image.size or image.size > LIMIT:
-            raise HTTPException(413, "Foto kosong atau melebihi 10 MB.")
-        if app.state.lock.locked():
-            raise HTTPException(503, "Server sedang memeriksa foto lain. Coba lagi sebentar.")
-        async with app.state.lock:
-            try:
-                result = await run_in_threadpool(engine.predict, app.state.model, image.file)
-            except (Image.DecompressionBombError, OSError, SyntaxError, OverflowError):
-                raise HTTPException(422, "Gunakan foto JPG, PNG, atau WebP yang valid.")
-            except ValueError as exc:
-                raise HTTPException(422, str(exc))
+        result = await classify(image.file, image.size)
     return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+async def classify(stream, size: int | None):
+    """Both entry points use the same ONNX session and concurrency limit."""
+    if not size or size > LIMIT:
+        raise HTTPException(413, "Foto kosong atau melebihi 10 MB.")
+    if app.state.lock.locked():
+        raise HTTPException(503, "Server sedang memeriksa foto lain. Coba lagi sebentar.")
+    async with app.state.lock:
+        try:
+            result = await run_in_threadpool(engine.predict, app.state.model, stream)
+        except (Image.DecompressionBombError, OSError, SyntaxError, OverflowError):
+            raise HTTPException(422, "Gunakan foto JPG, PNG, atau WebP yang valid.")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+    return result

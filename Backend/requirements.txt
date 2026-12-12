@@ -6,3 +6,4 @@ pillow==13.0.0
 python-multipart==0.0.34
 scipy==1.18.1
 uvicorn==0.56.0
+gradio==6.33.0

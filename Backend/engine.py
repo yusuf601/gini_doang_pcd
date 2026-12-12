@@ -1,29 +1,14 @@
-import hashlib
-import json
-from pathlib import Path
-
 import cv2
 import numpy as np
 import onnxruntime as ort
 from PIL import Image, ImageOps
 
+from fetch_model import META, MODEL, VERSION, ensure_model
 from pcd import segment_cashew_cielab_morphology, extract_square_roi, enhance_and_composite_roi
-
-BASE = Path(__file__).resolve().parent
-META = json.loads((BASE / 'metadata.json').read_text())
-MODEL = BASE / META["onnx_file"]
-SHA256 = "5413c8561d68efa138b4a0df80e78d8d3670925cca093eb0b33864733d07276f"
-VERSION = "20261212T083303_146842Z"
-
-
-def verify(path):
-    with path.open('rb') as stream:
-        if hashlib.file_digest(stream, 'sha256').hexdigest() != SHA256:
-            raise RuntimeError('Checksum model tidak sesuai metadata.')
 
 
 def load():
-    verify(MODEL)
+    ensure_model()
     cv2.setNumThreads(1)
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
