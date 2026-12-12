@@ -1,0 +1,27 @@
+# Local configuration
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Local training and inference artifacts
+*.onnx
+*.onnx.data
+*.pt
+*.pth
