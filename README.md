@@ -1,14 +1,22 @@
 # Tilik Mete
 
-Aplikasi pemeriksaan kondisi visual satu biji mete dari foto.
+Repositori lokal ini menyimpan kode lengkap. Masing-masing repositori GitHub menerima isi satu direktori melalui Git subtree. Dataset lokal dan bobot model tidak dilacak Git.
 
-Satu repositori Git memuat kedua bagian aplikasi. Jalankan perintah Git dari direktori ini atau dari salah satu subdirektori. Tidak perlu menjalankan git init lagi.
+| Kode | Remote | Branch lokal | Tujuan |
+| --- | --- | --- | --- |
+| [FrontEnd](FrontEnd/) | [fe](https://github.com/yusuf601/gini_doang_pcd_fe) | codex/frontend | Netlify |
+| [Backend](Backend/) | [be](https://github.com/yusuf601/gini_doang_pcd_be) | codex/backend | Render |
 
-| Direktori | Tujuan deployment | Root directory |
-| --- | --- | --- |
-| [FrontEnd](FrontEnd/) | Cloudflare Pages | `FrontEnd` |
-| [Backend](Backend/) | Render Web Service | `Backend` |
+Kedua layanan membaca branch main dari root repo masing-masing. Lihat README di tiap direktori untuk pengaturan environment dan model.
 
-Gunakan repositori dan branch `main` yang sama di kedua layanan. Pertahankan kapitalisasi nama folder.
+## Memperbarui GitHub
 
-Saat ini baru struktur proyek yang tersedia. Kode aplikasi dan konfigurasi build belum ditambahkan. Bobot ONNX diabaikan oleh Git. Sebelum deployment, siapkan distribusi model beserta metadata yang sesuai versinya.
+Commit perubahan di main lokal terlebih dahulu. Dari direktori Tilik_Mete, jalankan pasangan perintah untuk bagian yang berubah.
+
+```sh
+git subtree split --prefix=FrontEnd --branch=codex/frontend main
+git push fe codex/frontend:main
+
+git subtree split --prefix=Backend --branch=codex/backend main
+git push be codex/backend:main
+```

@@ -25,3 +25,6 @@ coverage/
 *.onnx.data
 *.pt
 *.pth
+
+# Local datasets
+/data/
