@@ -11,3 +11,5 @@ __pycache__/
 *.pt
 *.pth
 *.log
+
+!convnext_tiny_cashew_pcd_best.onnx
