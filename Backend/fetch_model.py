@@ -1,17 +1,15 @@
 """Verify local weights or replace a Git LFS pointer with verified weights."""
 import hashlib
-import json
 import os
 import shutil
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
-BASE = Path(__file__).resolve().parent
-META = json.loads((BASE / 'metadata.json').read_text())
+from pipeline import BASE, META
+
 MODEL = BASE / META["onnx_file"]
 SHA256 = "5413c8561d68efa138b4a0df80e78d8d3670925cca093eb0b33864733d07276f"
-VERSION = "20261212T083303_146842Z"
 
 
 def verify(path):

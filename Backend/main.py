@@ -9,7 +9,10 @@ from PIL import Image
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
-import engine
+if os.getenv("TILIK_RUNTIME") == "zerogpu":
+    from zerogpu import runtime as engine
+else:
+    import engine
 
 LIMIT = 10 * 1024 * 1024
 

@@ -22,6 +22,9 @@ async def inspect_photo(photo: bytes | None) -> dict[str, float]:
     return prediction["scores"]
 
 
+if os.getenv("TILIK_DETAIL_MAP") == "1":
+    from detail_map import add_detail_preview
+
 with gr.Blocks(title="Tilik Mete", delete_cache=(60, 600)) as panel:
     gr.Markdown("# Tilik Mete\nPeriksa satu biji atau potongan mete dengan latar polos.")
     with gr.Row():
@@ -40,6 +43,8 @@ with gr.Blocks(title="Tilik Mete", delete_cache=(60, 600)) as panel:
             )
     photo.change(lambda: None, outputs=result, queue=False, api_visibility="private")
     submit.click(inspect_photo, photo, result, api_name="periksa", concurrency_limit=1)
+    if os.getenv("TILIK_DETAIL_MAP") == "1":
+        add_detail_preview(photo)
 
 
 @app.get("/", include_in_schema=False)

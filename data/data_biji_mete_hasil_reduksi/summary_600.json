@@ -1,0 +1,156 @@
+{
+  "output_dir": "/home/kali/machine_learning/ct/data_biji_mete_raw_600",
+  "total_images": 600,
+  "per_class_count": {
+    "belah": 150,
+    "pecah": 150,
+    "rusak": 150,
+    "utuh": 150
+  },
+  "label_x_background_counts": {
+    "belah": {
+      "putih": 50,
+      "hitam": 50,
+      "biru": 50
+    },
+    "pecah": {
+      "putih": 50,
+      "hitam": 50,
+      "biru": 50
+    },
+    "rusak": {
+      "putih": 50,
+      "hitam": 50,
+      "biru": 50
+    },
+    "utuh": {
+      "putih": 50,
+      "hitam": 50,
+      "biru": 50
+    }
+  },
+  "index_ranges_per_class": {
+    "1..50": "putih",
+    "51..100": "hitam",
+    "101..150": "biru"
+  },
+  "exact_sha256_duplicates_removed_from_1600": 1,
+  "unique_sha256_in_600": 600,
+  "hard_hint_samples_retained": 13,
+  "background_alignment_before_vs_after": {
+    "putih": {
+      "before_1600_mean": {
+        "belah": {
+          "bg_luma": 0.8279,
+          "bg_b_minus_r": 0.0331
+        },
+        "pecah": {
+          "bg_luma": 0.786,
+          "bg_b_minus_r": -0.0162
+        },
+        "rusak": {
+          "bg_luma": 0.8198,
+          "bg_b_minus_r": -0.0131
+        },
+        "utuh": {
+          "bg_luma": 0.8183,
+          "bg_b_minus_r": 0.2247
+        }
+      },
+      "after_600_mean": {
+        "belah": {
+          "bg_luma": 0.8204,
+          "bg_b_minus_r": -0.0028
+        },
+        "pecah": {
+          "bg_luma": 0.8193,
+          "bg_b_minus_r": -0.0226
+        },
+        "rusak": {
+          "bg_luma": 0.8198,
+          "bg_b_minus_r": -0.0072
+        },
+        "utuh": {
+          "bg_luma": 0.8238,
+          "bg_b_minus_r": 0.1962
+        }
+      }
+    },
+    "hitam": {
+      "before_1600_mean": {
+        "belah": {
+          "bg_luma": 0.165,
+          "bg_b_minus_r": -0.0096
+        },
+        "pecah": {
+          "bg_luma": 0.2227,
+          "bg_b_minus_r": -0.008
+        },
+        "rusak": {
+          "bg_luma": 0.2138,
+          "bg_b_minus_r": -0.0105
+        },
+        "utuh": {
+          "bg_luma": 0.1209,
+          "bg_b_minus_r": -0.0135
+        }
+      },
+      "after_600_mean": {
+        "belah": {
+          "bg_luma": 0.1317,
+          "bg_b_minus_r": -0.0097
+        },
+        "pecah": {
+          "bg_luma": 0.1661,
+          "bg_b_minus_r": -0.0082
+        },
+        "rusak": {
+          "bg_luma": 0.1834,
+          "bg_b_minus_r": -0.0071
+        },
+        "utuh": {
+          "bg_luma": 0.1247,
+          "bg_b_minus_r": -0.0107
+        }
+      }
+    },
+    "biru": {
+      "before_1600_mean": {
+        "belah": {
+          "bg_luma": 0.5109,
+          "bg_b_minus_r": 0.2884
+        },
+        "pecah": {
+          "bg_luma": 0.5027,
+          "bg_b_minus_r": 0.317
+        },
+        "rusak": {
+          "bg_luma": 0.6136,
+          "bg_b_minus_r": 0.342
+        },
+        "utuh": {
+          "bg_luma": 0.5427,
+          "bg_b_minus_r": 0.3755
+        }
+      },
+      "after_600_mean": {
+        "belah": {
+          "bg_luma": 0.5294,
+          "bg_b_minus_r": 0.3114
+        },
+        "pecah": {
+          "bg_luma": 0.5112,
+          "bg_b_minus_r": 0.3333
+        },
+        "rusak": {
+          "bg_luma": 0.5908,
+          "bg_b_minus_r": 0.382
+        },
+        "utuh": {
+          "bg_luma": 0.5339,
+          "bg_b_minus_r": 0.3494
+        }
+      }
+    }
+  }
+}
