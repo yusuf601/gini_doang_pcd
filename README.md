@@ -168,13 +168,3 @@ Untuk menyiapkan berkas Space yang menjalankan ONNX, jalankan `python Backend/hf
 
 </details>
 
-## Makalah dan materi penelitian
-
-**Muh. Yusuf, Saskya Meytra Ode, dan Arriya Rahaldi Al Kandari**<br>
-Jurusan Informatika, Fakultas Teknik, Universitas Halu Oleo, Kendari, Indonesia
-
-[*Klasifikasi Multikelas Mutu Biji Jambu Mete Menggunakan Segmentasi Kromatik CIELAB, Morfologi Skala-Adaptif, dan Peningkatan Kontras Lokal Berbasis ConvNeXt-Tiny*](paper/main.pdf)
-
-[Makalah PDF](paper/main.pdf) · [Naskah LaTeX](paper/main.tex) · [Daftar pustaka](paper/references.bib) · [Presentasi PDF](ppt/Klasifikasi-Mutu-Mete.pptx.pdf)
-
-Repositori ini menyediakan data, model terlatih, dan kode inferensi. Notebook pelatihan, kelas LaTeX `indojc`, dan berkas gambar yang dirujuk naskah belum disertakan. Gunakan PDF untuk membaca makalah beserta seluruh tabel dan gambar.
