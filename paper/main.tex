@@ -1,0 +1,997 @@
+% Indonesia Journal on Computing (Indo-JC)
+% Kompilasi dari folder paper: latexmk -pdf main.tex
+\documentclass{indojc}
+\usepackage{placeins}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{needspace}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\jtitle{Klasifikasi Multikelas Mutu Biji Jambu Mete Menggunakan Segmentasi Kromatik CIELAB, Morfologi Skala-Adaptif, dan Peningkatan Kontras Lokal Berbasis ConvNeXt-Tiny}
+\jauthors{Muh. Yusuf\,\textsuperscript{1}, Saskya Meytra Ode, Arriya Rahaldi Al Kandari}
+\jaffiliation{\textit{Jurusan Informatika, Fakultas Teknik, Universitas Halu Oleo}\\
+              \textit{Kendari 93232, Indonesia}}
+\jgap[4pt]
+\jemail{\textsuperscript{1}\,yusufmuhyusuh@gmail.com}
+
+\begin{jabstract}[Abstract]
+Changes in image background can affect automated cashew kernel grading. This study
+examined how image preprocessing affects classification and probability calibration
+when the test background differs from those used for training. From 1,600 images,
+we selected 600 balanced across four kernel classes (whole, split, broken, and
+defective) and three background colors. We trained and validated ConvNeXt-Tiny
+on 320 and 80 images, respectively, with white or blue backgrounds and tested
+five configurations on 200 images with a black background. Direct resizing yielded
+73.00\% accuracy and a macro F1-score of 70.63\%. Combining CIELAB segmentation,
+scale-adaptive morphology, region cropping, local contrast enhancement, and
+background neutralization raised accuracy to 79.00\%. Setting a minimum crop
+size yielded 79.50\% accuracy and a macro F1-score of 79.24\%, with one additional
+correct prediction. Compared with direct resizing, this configuration increased
+recall for defective kernels from 32\% to 84\% but reduced recall for whole
+kernels from 70\% to 60\%. Temperature scaling did not reduce expected calibration
+error on the test set in any configuration. The main gain was in detecting defective kernels.
+The benefit of a minimum crop size requires independent evaluation.
+\end{jabstract}
+\jkeywords[Keywords]{cashew kernel grading, CIELAB, ConvNeXt-Tiny, image preprocessing, probability calibration}
+
+\begin{jabstract}[Abstrak]
+Perubahan latar citra dapat memengaruhi klasifikasi mutu biji jambu mete secara
+otomatis. Penelitian ini mengkaji pengaruh prapemrosesan citra terhadap ketepatan
+klasifikasi dan kalibrasi probabilitas ketika latar pengujian berbeda dari latar
+pelatihan. Dari 1.600 citra, dipilih 600 citra yang seimbang menurut empat kelas
+mutu (utuh, belah, pecah, dan rusak) dan tiga warna latar. Pelatihan dan validasi
+ConvNeXt-Tiny masing-masing menggunakan 320 dan 80 citra berlatar putih atau biru.
+Kelima konfigurasi diuji pada 200 citra berlatar hitam. Pengubahan ukuran citra
+secara langsung menghasilkan akurasi 73,00\% dan Macro-F1 70,63\%. Kombinasi
+segmentasi CIELAB, morfologi skala-adaptif, pemotongan area objek, peningkatan
+kontras lokal, dan netralisasi latar meningkatkan akurasi menjadi 79,00\%.
+Penerapan batas minimum ukuran area potong menghasilkan satu prediksi benar
+tambahan dengan akurasi 79,50\% dan Macro-F1 79,24\%. Dibandingkan dengan pengubahan
+ukuran secara langsung, konfigurasi ini meningkatkan \textit{recall} kelas rusak
+dari 32\% menjadi 84\%, tetapi menurunkan \textit{recall} kelas utuh dari 70\%
+menjadi 60\%. Pada kelima konfigurasi, \textit{temperature scaling} tidak menurunkan nilai \textit{expected calibration error} pada data uji. Manfaat utama prapemrosesan terlihat pada pengenalan
+biji rusak. Manfaat pembatasan ukuran area potong masih perlu diuji pada
+sampel independen.
+\end{jabstract}
+\jkeywords[Kata Kunci]{CIELAB, ConvNeXt-Tiny, kalibrasi probabilitas, klasifikasi mutu biji mete, prapemrosesan citra}
+
+\section{Pendahuluan}
+
+\jdropcap{M}{UTU}{ biji jambu mete menentukan harga jualnya di pasar. Biji bermutu tinggi
+dihargai paling mahal, biji dengan cacat ringan dijual lebih murah, dan biji dengan cacat
+berat bahkan tidak diterima pembeli~\cite{pham2024}. Pemilahan mutu di tempat pengolahan
+umumnya masih dilakukan secara manual melalui pemeriksaan visual oleh pekerja
+terampil~\cite{pham2024}. Cara ini lambat, rentan terhadap kesalahan manusia, dan sulit
+menghasilkan penilaian yang konsisten~\cite{baitu2023}. Kesalahan penggolongan dapat
+menimbulkan kerugian ekonomi bagi petani dan menurunkan efisiensi proses
+pengolahan~\cite{karnam2024}.}
+
+Dalam standar mutu perdagangan nasional maupun internasional, biji mete kupas digolongkan menurut
+keutuhan fisik serta cacat visual ke dalam kelas utuh (\textit{whole}), belah (\textit{splits}), pecah
+(\textit{pieces/broken}), dan rusak atau cacat (\textit{defects})~\cite{sni1992,unece2013,karnam2024}. Penggolongan otomatis
+berbasis visi komputer (\textit{computer vision}) menghadapi sejumlah tantangan visual sekaligus: biji
+utuh dan belah dapat tampak serupa dari sudut pandang atas~\cite{sivaranjani2023}, fragmen pecah
+berbeda terutama pada proporsi ukuran fisik terhadap kepingan belah, sedangkan kelas rusak
+sering ditandai bercak perubahan warna lokal yang kontrasnya rendah. Di tempat pengolahan,
+pemotretan juga dapat melibatkan variasi warna alas dan pencahayaan. Pantulan cahaya pada alas
+gelap dapat mengaburkan batas tepi objek, sementara jaringan saraf dapat mengandalkan ciri latar untuk memprediksi kelas biji
+(\textit{shortcut learning}) sehingga kinerja
+dan keandalan probabilitas model menurun ketika diuji pada warna latar yang
+berbeda~\cite{geirhos2020,xiao2021}. Sebagian besar studi pemilahan biji mete terdahulu masih
+menguji model pada kondisi alas dan pencahayaan seragam yang sama dengan data
+latih~\cite{vidyarthi2020,karnam2024,nguyenduc2026}, sehingga sumbangan tahapan praproses citra
+untuk menjaga ketahanan klasifikasi lintas latar belum terukur secara terpisah.
+
+Penelitian ini mengusulkan alur Pengolahan Citra Digital (PCD) terpadu yang mengisolasi dan
+menajamkan tampilan biji sebelum diklasifikasikan menggunakan arsitektur
+ConvNeXt-Tiny~\cite{liu2022}. Alur tersebut memiliki tiga komponen utama sesuai karakteristik
+fisik objek. Komponen pertama adalah segmentasi kromatik pada ruang warna CIELAB berdasarkan
+selisih kromatisitas hangat terhadap estimasi permukaan latar tepi, sehingga pantulan cahaya tak
+berwarna pada alas hitam tidak ikut terambil sebagai objek. Komponen kedua adalah morfologi
+skala-adaptif, yaitu rangkaian operasi \textit{opening}, seleksi komponen utama, \textit{closing} dengan ukuran
+\textit{structuring element} yang menyesuaikan bentang dimensi biji, serta pengisian lubang (\textit{hole filling}). Komponen ketiga adalah peningkatan kontras lokal dengan \textit{Contrast Limited Adaptive Histogram Equalization} (CLAHE)~\cite{zuiderveld1994} pada kanal luminansi $L^{*}$ untuk
+memperjelas tekstur cacat permukaan. Objek hasil segmentasi dipotong menjadi \textit{region of interest}
+(ROI) persegi berlatar abu-abu netral agar model berfokus pada ciri morfologi dan permukaan biji.
+
+Penelitian ini bertujuan mengklasifikasikan mutu biji jambu mete ke dalam empat kelas, yaitu
+utuh (\textit{whole}), pecah (\textit{broken}), belah (\textit{split-up}), dan rusak (\textit{defect}), serta mengukur kontribusi
+setiap komponen PCD terhadap ketepatan klasifikasi dan kalibrasi probabilitas pada latar yang
+belum pernah dilihat model saat pelatihan. Kontribusi penelitian ini adalah sebagai berikut.
+
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Dataset 1.600 citra biji mete empat kelas yang dikumpulkan sendiri dengan variasi
+jarak, sudut, pencahayaan, dan latar, lalu dikurasi menjadi 600 citra yang seimbang menurut
+kelas dan latar melalui \textit{farthest-point sampling}.
+  \item Skema evaluasi lintas latar, yaitu pelatihan dan validasi pada latar putih dan biru,
+serta pengujian pada latar hitam yang tidak pernah dilihat model.
+  \item Alur PCD yang memadukan segmentasi kromatik CIELAB, morfologi skala-adaptif, dan
+peningkatan kontras lokal CLAHE dengan ConvNeXt-Tiny.
+  \item Uji ablasi lima konfigurasi yang mengevaluasi peran tiap komponen praproses, termasuk
+pembatasan ukuran ROI, terhadap akurasi, Macro-F1, dan kalibrasi probabilitas.
+\end{enumerate}
+
+\section{Tinjauan Pustaka}
+
+\subsection{Klasifikasi Mutu Biji Jambu Mete}
+
+Penggolongan mutu biji jambu mete kupas dalam perdagangan mengacu pada keutuhan bentuk kotiledon
+serta keberadaan cacat permukaan. SNI 01-2906-1992 membedakan bentuk
+fisik biji mete kupas menjadi biji utuh (kedua belahan kotiledon masih menyatu utuh), biji belah
+dua (kotiledon terpisah membujur menjadi kepingan tunggal), dan biji pecah (pecahan berukuran
+lebih kecil dari biji belah), serta memisahkan biji rusak yang berjamur, berlubang akibat
+serangga, bernoda cokelat atau hitam, mengkerut, maupun terkena cairan kulit biji~\cite{sni1992}.
+Selaras dengan ketentuan tersebut, UNECE Standard DDP-17 mengelompokkan mutu fisik biji
+mete ke dalam kategori \textit{whole} (minimal tujuh per delapan bagian biji masih utuh), \textit{splits} (terbelah dua
+secara membujur dengan bagian patah tidak melebihi seperdelapan keping), \textit{pieces} (fragmen
+pecahan kecil), serta kelompok cacat visual seperti \textit{spotted}, \textit{scorched}, \textit{blemished}, \textit{shrivelled}, dan
+\textit{insect-damaged}~\cite{unece2013}. Banyak sistem sortasi berbasis visi komputer
+menggunakan empat kelas mutu fisik sebagai acuan pelabelan, yaitu utuh, belah, pecah,
+dan rusak~\cite{vidyarthi2020,pham2024,karnam2024}.
+
+\subsection{Penelitian Sebelumnya}
+
+Otomatisasi pemilahan mutu biji pertanian awalnya mengandalkan fitur yang dirancang secara manual
+(\textit{handcrafted features}) dan model klasifikasi klasik~\cite{velesaca2021}. Pada komoditas biji jambu mete, penelitian~\cite{sunoj2018}
+memanfaatkan profil intensitas keabuan dan rasio luas bayangan untuk memisahkan biji utuh dari
+biji belah pada geometri pencahayaan terkendali. Penelitian~\cite{baitu2023} mengekstraksi fitur
+statistik warna pada ruang RGB dan HSV setelah pemisahan latar untuk membedakan biji putih dari
+biji gosong menggunakan \textit{random forest} dengan akurasi 99,8\%. Selanjutnya,
+penelitian~\cite{sivaranjani2023} menggabungkan fitur warna, tekstur, dan bentuk bersama \textit{support vector machine} (SVM) serta mencatat bahwa biji utuh dan \textit{split-down} sulit dibedakan karena
+siluetnya tampak mirip dari sudut pandang atas.
+
+Peralihan ke \textit{deep learning} memungkinkan ekstraksi representasi hierarkis secara langsung dari
+citra biji mete. Penelitian~\cite{sivaranjani2019} memperkenalkan arsitektur CNN 15-lapis
+(CashNet-15) dengan augmentasi data, sedangkan penelitian~\cite{vidyarthi2020} membandingkan
+empat model \textit{deep CNN} berbasis \textit{transfer learning} pada lima kategori mutu dan melaporkan akurasi
+hingga 98,4\% menggunakan Inception-V3 dan ResNet-50. Pendekatan berbasis deteksi objek juga
+berkembang untuk sistem konveyor waktu nyata. Penelitian~\cite{pham2024} mengintegrasikan blok
+\textit{transformer} ke dalam YOLOv8 untuk memilah empat kelas mutu pada perangkat berbiaya rendah,
+penelitian~\cite{karnam2024} membandingkan YOLOv5, YOLOv9, dan CNN pada lima kelas mutu dengan
+akurasi tertinggi 97,65\% pada YOLOv5, dan penelitian~\cite{nguyenduc2026} mengembangkan kerangka
+deteksi ringan CSTAR-Det disertai uji ablasi komponen pada citra konveyor.
+
+Walaupun mencapai akurasi tinggi pada pengujian internal, studi-studi tersebut umumnya
+mengambil dan menguji citra pada satu pengaturan alas serta pencahayaan yang seragam, bahkan
+penelitian~\cite{nguyenduc2026} secara eksplisit mencatat perlunya validasi lintas kondisi
+akuisisi yang independen. Dalam pengenalan citra berbasis jaringan saraf dalam, piksel latar
+belakang terbukti dapat membawa sinyal prediktif semu yang memicu \textit{shortcut learning}~\cite{geirhos2020,xiao2021}. Pada citra tanaman seperti dataset PlantVillage, delapan
+piksel latar saja sudah memberikan akurasi jauh di atas tebakan acak~\cite{noyan2022}, dan model
+yang dilatih tanpa isolasi objek kerap mengalami penurunan kinerja ketika diuji pada kondisi
+latar yang berbeda~\cite{barbedo2018}. Isolasi objek dari latar belakang menjadi pendekatan
+praktis untuk menekan gangguan latar sebelum klasifikasi~\cite{kc2021,bassi2024}. Di samping itu,
+agar himpunan data hasil kurasi tetap mewakili variasi visual secara merata pada kuota sampel
+terbatas, pendekatan pemilihan subset berbasis k-center core-set~\cite{sener2018} melalui
+algoritma greedy \textit{farthest-point sampling}~\cite{gonzalez1985} banyak digunakan untuk
+memaksimalkan cakupan keberagaman fitur.
+
+\subsection{Segmentasi Kromatik CIELAB dan Morfologi Matematis}
+
+Pemilihan ruang warna berperan penting dalam memisahkan objek biologis dari latar belakang di
+bawah variasi pencahayaan~\cite{velesaca2021}. Ruang warna CIELAB dirancang mendekati persepsi
+visual manusia dengan memisahkan komponen luminansi ($L^{*}$) dari dua sumbu kromatisitas, yaitu
+$a^{*}$ (hijau--merah) dan $b^{*}$ (biru--kuning)~\cite{sharma2005}. Pemisahan antara kecerahan dan
+informasi warna ini membuat pemodelan kromatisitas pada ruang CIELAB lebih tangguh terhadap
+bayangan maupun fluktuasi intensitas iluminasi dibandingkan ruang RGB~\cite{bai2013}. Pada biji
+mete yang memiliki rona krem hingga kecokelatan hangat, pengukuran selisih kromatisitas relatif
+terhadap estimasi latar memungkinkan pemisahan objek tanpa terkecoh oleh pantulan spekular tak
+berwarna pada alas gelap.
+
+Nilai pada \textit{saliency map} menunjukkan seberapa menonjol setiap piksel terhadap latar.
+Peta ini diubah menjadi \textit{mask} biner menggunakan ambang otomatis~\cite{otsu1979} atau statistik adaptif, lalu dimurnikan
+dengan operasi morfologi matematis~\cite{velesaca2021}. Secara formal, untuk \textit{mask} biner $M$ dan
+\textit{structuring element} $B$, operasi \textit{opening} ($M \circ B$) dan \textit{closing} ($M \bullet B$) didefinisikan
+melalui komposisi erosi ($\ominus$) serta dilasi ($\oplus$) sebagai berikut:
+\begin{equation}
+  M \circ B = (M \ominus B) \oplus B, \qquad M \bullet B = (M \oplus B) \ominus B
+  \label{eq:morph-open-close}
+\end{equation}
+Operasi \textit{opening} efektif mengikis bintik derau kecil yang terisolasi di latar belakang, sedangkan
+operasi \textit{closing} menutup celah sempit di sepanjang kontur objek. Penelitian~\cite{kc2021} menerapkan
+rangkaian deteksi tepi serta operasi dilasi dan erosi untuk mengekstraksi \textit{mask} daun dan mengganti
+latar belakang yang ramai menjadi warna seragam sebelum klasifikasi CNN.
+Penelitian~\cite{bosilj2018} menunjukkan bahwa pemfilteran morfologi berbasis komponen terhubung
+(\textit{connected components}) mampu mempertahankan keutuhan struktur lokal objek pertanian sekaligus
+membuang derau latar yang terpisah. Dalam pemilahan biji mete yang mencakup biji utuh berukuran
+besar hingga pecahan kecil, penggunaan ukuran \textit{structuring element} $B$ yang kaku berisiko merusak
+kontur fragmen kecil atau gagal menutup celah tepi pada biji besar, sehingga penyesuaian ukuran
+\textit{kernel} operasi \textit{closing} terhadap dimensi komponen utama serta pengisian lubang (\textit{hole filling})
+menjadi langkah rekayasa yang relevan untuk menghasilkan \textit{mask} objek yang utuh.
+
+\subsection{Peningkatan Kontras Lokal dan Pemotongan ROI}
+
+Kualitas permukaan biji mete, khususnya pembedaan antara biji normal dan biji rusak yang
+memiliki bercak perubahan warna tipis, sangat bergantung pada ketajaman kontras lokal.
+Perataan histogram global sering memperkuat derau latar secara berlebihan, sehingga Zuiderveld
+memperkenalkan \textit{Contrast Limited Adaptive Histogram Equalization} (CLAHE) yang menghitung
+perataan histogram pada setiap area lokal dengan \textit{clip limit} tertentu~\cite{zuiderveld1994}. Pada visi komputer pertanian, penerapan CLAHE secara selektif
+pada kanal luminansi $L^{*}$ di ruang CIELAB efektif mempertajam detail lesi dan tekstur
+permukaan tanpa mengubah rona kromatik asli objek~\cite{ahmed2022}. Penelitian lintas-domain
+terbaru pada citra tanaman kedelai juga memadukan CLAHE dan normalisasi iluminasi sebelum
+klasifikasi berbasis ConvNeXt untuk menekan kesenjangan pencahayaan antardomain~\cite{mohanty2026}.
+
+Setelah objek terisolasi, pemotongan \textit{region of interest} (ROI) berbentuk persegi disertai
+penggantian piksel di luar \textit{mask} menjadi warna netral berfungsi memusatkan resolusi efektif
+masukan CNN ($224 \times 224$ piksel) pada objek sekaligus menjaga rasio aspek bentuk biji.
+Kendati demikian, pemotongan kotak pembatas (\textit{bounding box}) yang terlalu ketat diikuti
+interpolasi pembesaran seragam menghilangkan informasi ukuran fisik relatif antarobjek di dalam
+citra asli~\cite{hashemi2019}. Penelitian~\cite{haque2025} pada pemeringkatan mutu buah kurma
+berbasis CNN membuktikan bahwa hilangnya skala spasial akibat pemotongan dan pengubahan ukuran
+standar menurunkan akurasi pada kelas-kelas yang dibedakan oleh dimensi fisik, dan pemotongan ROI
+yang mempertahankan skala relatif objek mampu memulihkan kinerja klasifikasi. Temuan tersebut menjadi
+landasan penting ketika membedakan fragmen biji mete kelas pecah yang berukuran kecil dari kelas
+belah yang memiliki luas penampang lebih besar.
+
+\subsection{Arsitektur ConvNeXt-Tiny dan Kalibrasi Probabilitas}
+
+ConvNeXt merupakan keluarga jaringan konvolusional murni yang dimodernisasi mengikuti prinsip
+desain makro dan mikro Vision Transformer, meliputi penggunaan \textit{depthwise convolution} dengan ukuran \textit{kernel} $7 \times 7$, struktur \textit{inverted bottleneck}, aktivasi GELU, serta normalisasi
+LayerNorm~\cite{liu2022}. Varian ConvNeXt-Tiny menawarkan keseimbangan antara kapasitas
+representasi fitur tekstur halus dan efisiensi komputasi, serta telah diadaptasi secara efektif
+pada klasifikasi citra pertanian dengan strategi pengendalian \textit{overfitting}~\cite{liu2024wheat}.
+Ketika ukuran data latih terbatas, penelitian~\cite{yosinski2014} menunjukkan bahwa lapisan
+konvolusi awal mempelajari ekstraktor tepi dan warna yang bersifat umum, sehingga strategi
+\textit{partial fine-tuning} dengan membekukan tahap-tahap awal dan hanya melatih tahap fitur tingkat tinggi
+beserta \textit{classification head} membantu mengadaptasi model ke domain sasaran tanpa mudah menghafal
+artefak data latih.
+
+Di samping ketepatan prediksi kelas, keandalan skor kepercayaan (\textit{confidence}) sangat penting bagi
+sistem sortasi otomatis. Jaringan saraf modern cenderung menghasilkan probabilitas yang terlalu
+percaya diri (\textit{overconfident})~\cite{guo2017}. Penggunaan regularisasi \textit{label smoothing} selama
+pelatihan terbukti menahan pertumbuhan norma \textit{logit} yang ekstrem sehingga memperbaiki generalisasi
+sekaligus kalibrasi model~\cite{muller2019}. Untuk klasifikasi dengan $C$ kelas,
+\textit{cross-entropy} digunakan sebagai \textit{loss function}. Dengan koefisien
+\textit{label smoothing} $\varepsilon \in [0, 1)$, nilai \textit{loss} dihitung sebagai berikut.
+\begin{equation}
+  \mathcal{L}_{\text{LS}} = -\sum_{c=1}^{C} \tilde{y}_{c} \ln p_{c}, \qquad
+  \tilde{y}_{c} = (1 - \varepsilon)\,y_{c} + \frac{\varepsilon}{C}
+  \label{eq:label-smoothing}
+\end{equation}
+dengan $y_{c} \in \{0, 1\}$ menyatakan label target \textit{one-hot} dan $p_{c}$ probabilitas prediksi
+\textit{softmax} untuk kelas ke-$c$. Pada tahap pasca-pelatihan, metode \textit{temperature scaling} mengalibrasi
+vektor \textit{logit} $\mathbf{z}_{i} = (z_{i,1}, \dots, z_{i,C})$ dari sampel ke-$i$ menggunakan satu
+parameter suhu skalar $T > 0$ tanpa mengubah prediksi kelas teratas~\cite{guo2017}:
+\begin{equation}
+  \hat{p}_{i,c}(T) = \frac{\exp(z_{i,c} / T)}{\sum_{k=1}^{C} \exp(z_{i,k} / T)}
+  \label{eq:temp-scaling}
+\end{equation}
+Parameter $T$ dioptimalkan pada himpunan validasi dengan meminimalkan \textit{negative log-likelihood}
+(NLL). Namun, penelitian~\cite{minderer2021} menegaskan bahwa sifat kalibrasi yang dipelajari
+pada domain sumber dapat berubah ketika model menghadapi pergeseran distribusi saat pengujian,
+sehingga evaluasi lintas latar perlu mengukur ketepatan klasifikasi sekaligus kalibrasi secara
+empiris. Ketepatan klasifikasi pada $N$ sampel uji dinilai melalui akurasi dan Macro-F1:
+\begin{equation}
+  \text{Accuracy} = \frac{1}{N} \sum_{i=1}^{N} \mathbb{I}(\hat{y}_{i} = y_{i}), \qquad
+  \text{Macro-F1} = \frac{1}{C} \sum_{c=1}^{C} \frac{2\,\text{TP}_{c}}{2\,\text{TP}_{c} + \text{FP}_{c} + \text{FN}_{c}}
+  \label{eq:macro-f1}
+\end{equation}
+dengan $\mathbb{I}(\cdot)$ fungsi indikator, $\hat{y}_{i} = \arg\max_{c} \hat{p}_{i,c}$, serta
+$\text{TP}_{c}$, $\text{FP}_{c}$, dan $\text{FN}_{c}$ masing-masing menyatakan jumlah \textit{true positive}, \textit{false positive}, dan \textit{false negative} pada kelas ke-$c$. Kualitas distribusi probabilitas
+dinilai menggunakan \textit{proper scoring rules} berupa NLL dan skor Brier multikelas:
+\begin{equation}
+  \text{NLL} = -\frac{1}{N} \sum_{i=1}^{N} \ln \hat{p}_{i, y_{i}}, \qquad
+  \text{Brier} = \frac{1}{N} \sum_{i=1}^{N} \sum_{c=1}^{C} (\hat{p}_{i,c} - y_{i,c})^{2}
+  \label{eq:nll-brier}
+\end{equation}
+Karena metrik \textit{expected calibration error} (ECE) berbasis pembagian $M$ interval kepercayaan tetap
+(\textit{equal-width binning}) $B_{1}, \dots, B_{M}$ sensitif terhadap ukuran sampel dan skema
+pengelompokan~\cite{nixon2019}, ECE pada Persamaan~\eqref{eq:ece} dianalisis secara bersama
+dengan NLL dan skor Brier:
+\begin{equation}
+  \text{ECE} = \sum_{m=1}^{M} \frac{|B_{m}|}{N} \bigl| \text{acc}(B_{m}) - \text{conf}(B_{m}) \bigr|
+  \label{eq:ece}
+\end{equation}
+dengan $\text{acc}(B_{m})$ dan $\text{conf}(B_{m})$ masing-masing adalah akurasi dan rata-rata
+probabilitas tertinggi pada interval ke-$m$~\cite{guo2017}.
+
+\Needspace{.8\textheight}
+\section{Metode Penelitian}
+
+\subsection{Tahapan Penelitian}
+
+Penelitian ini menguji pengaruh pengolahan citra digital (PCD) terhadap ketepatan
+klasifikasi mutu biji jambu mete dan kalibrasi probabilitas prediksi pada latar yang
+belum dijumpai saat pelatihan. Fig.~\ref{fig:alur-penelitian} menunjukkan lima konfigurasi
+eksperimen, yaitu satu konfigurasi tanpa PCD sebagai pembanding dan empat variasi PCD
+yang mencakup peningkatan kontras lokal, normalisasi iluminasi dan kromatisitas,
+serta pembatasan ukuran minimum area potong (ROI).
+
+\begin{figure}[!htbp]
+  \centering
+  \input{figures/metodologi_penelitian.tex}
+  \caption{Tahapan penelitian dan lima konfigurasi eksperimen klasifikasi mutu biji jambu mete.}
+  \label{fig:alur-penelitian}
+\end{figure}
+
+Sebanyak 1.600 citra dikumpulkan dan diberi label utuh, belah, pecah, atau rusak.
+Analisis eksploratif dan kurasi menghasilkan 600 citra yang seimbang menurut kelas
+dan latar. Setiap konfigurasi menggunakan 320 citra latih dan 80 citra validasi yang
+sama dari latar putih dan biru. ConvNeXt-Tiny dilatih secara terpisah untuk setiap
+konfigurasi. Data validasi digunakan untuk memilih model dan mengalibrasi probabilitas
+prediksi. Kinerja kelima model dibandingkan pada 200 citra uji berlatar hitam.
+
+\FloatBarrier
+\subsection{Akuisisi dan Pelabelan Dataset}
+
+Peneliti mengumpulkan data primer dengan memotret biji jambu mete kupas pada tiga
+warna latar, yaitu putih, biru, dan hitam. Dataset awal terdiri atas 1.600 citra
+berformat JPEG dengan resolusi $3072 \times 3072$ piksel. Sebelum kurasi, setiap
+kelas mutu terdiri atas 400 citra.
+
+Pelabelan citra mengacu pada keutuhan fisik dan cacat permukaan biji
+mete~\cite{sni1992,unece2013}. Label \textit{utuh} digunakan untuk biji dengan kedua
+kotiledon yang masih menyatu, sedangkan label \textit{belah} digunakan untuk satu
+kotiledon yang terpisah secara membujur. Fragmen yang lebih kecil daripada satu
+belahan diberi label \textit{pecah}. Label \textit{rusak} digunakan untuk biji yang
+menunjukkan cacat visual seperti bercak cokelat atau hitam, keriput, atau jamur.
+
+\subsection{Analisis Eksploratif dan Kurasi Dataset}
+
+Meskipun setiap kelas mutu terdiri atas 400 citra, jumlah citra pada tiap warna
+latar berbeda. Analisis data eksploratif (EDA) dilakukan untuk memeriksa sebaran
+warna dan kecerahan latar serta kontras antara biji dan latar. Untuk memperkirakan
+warna latar, citra diperkecil menjadi $64 \times 64$ piksel. Warna rata-rata pada
+tepi citra selebar delapan piksel digunakan untuk mengelompokkan latar menjadi
+putih, biru, atau hitam. Kecerahan latar diukur menggunakan luma pada skala 0
+hingga 1. Semakin tinggi nilainya, semakin terang latarnya.
+
+Tabel~\ref{tab:kurasi-latar} menunjukkan bahwa latar dengan warna yang sama pun
+dapat memiliki tingkat kecerahan yang berbeda antarkelas. Pada latar hitam,
+misalnya, rata-rata luma latar untuk biji utuh sebesar 0,121 dan untuk biji pecah
+sebesar 0,223. Perbedaan ini berpotensi membuat model mengandalkan kecerahan
+latar untuk membedakan kelas mutu. Kurasi dilakukan untuk mengurangi perbedaan
+tersebut sambil mempertahankan keragaman tampilan biji.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Sebaran citra awal dan rentang rerata luma latar antarkelas}
+  \label{tab:kurasi-latar}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrrrcc}
+    \hline
+    & \multicolumn{5}{c}{Jumlah citra sebelum kurasi} & \multicolumn{2}{c}{Rentang rerata luma} \\
+    \cline{2-6}\cline{7-8}
+    Latar & Utuh & Belah & Pecah & Rusak & Total & Sebelum & Sesudah \\
+    \hline
+    Putih & 161 & 160 & 170 & 167 & 658 & 0,786--0,828 & 0,819--0,824 \\
+    Biru  & 119 & 118 & 103 & 111 & 451 & 0,503--0,614 & 0,511--0,591 \\
+    Hitam & 120 & 122 & 127 & 122 & 491 & 0,121--0,223 & 0,125--0,183 \\
+    \hline
+    Total & 400 & 400 & 400 & 400 & 1.600 & & \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Kurasi diawali dengan pemeriksaan duplikasi berkas menggunakan SHA-256.
+Pemeriksaan ini menemukan satu pasang berkas identik pada kelas rusak.
+Setelah satu salinan dikeluarkan dari seleksi, 1.599 citra yang tersisa dikelompokkan berdasarkan
+empat kelas mutu dan tiga warna latar. Dari setiap kelompok dipilih 50 citra
+agar setiap warna latar terwakili dalam jumlah yang sama pada tiap kelas.
+
+Pemilihan citra mengadaptasi metode \textit{farthest-point sampling}~\cite{gonzalez1985}.
+Untuk setiap warna latar, karakteristik warna dan kecerahan dari keempat kelas
+digunakan sebagai acuan bersama. Pemilihan citra pertama dalam setiap kelompok
+mengutamakan kesesuaian latar dengan acuan tersebut. Selanjutnya, setiap kandidat
+dibandingkan dengan citra terpilih yang paling mirip dengannya. Semakin berbeda
+ukuran, bentuk, posisi, orientasi, dan kontras bijinya, semakin tinggi prioritas
+kandidat. Prioritas ini berkurang jika latar kandidat menyimpang dari acuan
+atau jika penambahannya membuat rata-rata karakteristik latar kelompok semakin
+jauh dari acuan.
+
+Sampel yang sulit dikenali mendapat prioritas tambahan. Penanda kesulitan
+berasal dari prediksi model terdahulu pada versi dataset yang memuat citra
+dengan derau sintetis. Sampel ditandai sulit jika model salah memprediksi
+kelasnya atau tingkat kepercayaan prediksi kurang dari 97\%. Proses kurasi
+menggunakan penanda tersebut untuk memilih berkas citra asli.
+
+Hasil kurasi terdiri atas 600 citra, masing-masing 150 citra per kelas.
+Rentang rata-rata luma antarkelas menyempit pada ketiga warna latar
+(Tabel~\ref{tab:kurasi-latar}). Dari 21 sampel yang ditandai sulit, 13 terpilih
+dan lima di antaranya masuk ke data uji. Dengan demikian, prediksi model
+terdahulu turut memengaruhi komposisi data uji.
+
+\subsection{Pembagian Dataset Lintas Latar}
+
+Pembagian dataset lintas latar (\textit{cross-background split}) digunakan untuk
+menguji kemampuan generalisasi model dari latar putih dan biru ke latar hitam.
+Seluruh 200 citra berlatar hitam disisihkan sebagai data uji sehingga latar
+tersebut tidak dijumpai selama pelatihan dan validasi.
+
+Sebanyak 400 citra berlatar putih dan biru dibagi secara acak dan terstratifikasi
+berdasarkan kombinasi kelas mutu dan warna latar. Dari setiap kombinasi, 40 citra
+(80\%) digunakan untuk pelatihan dan 10 citra (20\%) untuk validasi.
+Tabel~\ref{tab:pembagian-lintas-latar} merangkum jumlah citra per kelas.
+Kelima eksperimen menggunakan citra yang sama pada setiap bagian dataset
+agar perbandingan kinerja tidak dipengaruhi oleh perbedaan sampel.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Distribusi citra menurut kelas mutu dan warna latar}
+  \label{tab:pembagian-lintas-latar}
+  \small
+  \begin{tabular}{lrrrrrr}
+    \hline
+    & \multicolumn{2}{c}{Latih} & \multicolumn{2}{c}{Validasi} &
+    \multicolumn{1}{c}{Uji} & \\
+    \cline{2-3}\cline{4-5}\cline{6-6}
+    Kelas & Putih & Biru & Putih & Biru & Hitam & Total \\
+    \hline
+    Utuh  & 40 & 40 & 10 & 10 & 50 & 150 \\
+    Belah & 40 & 40 & 10 & 10 & 50 & 150 \\
+    Pecah & 40 & 40 & 10 & 10 & 50 & 150 \\
+    Rusak & 40 & 40 & 10 & 10 & 50 & 150 \\
+    \hline
+    Total & 160 & 160 & 40 & 40 & 200 & 600 \\
+    \hline
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+\subsection{Rancangan Eksperimen}
+
+Kelima eksperimen menggunakan arsitektur ConvNeXt-Tiny, pembagian data, dan
+protokol pelatihan yang sama. Perbedaan utama terletak pada cara menyiapkan
+citra masukan berukuran $224 \times 224$ piksel. Tabel~\ref{tab:konfigurasi-pcd}
+merangkum komponen yang digunakan pada setiap eksperimen.
+
+\subsubsection{\textit{Baseline} tanpa PCD}
+Citra asli diubah ukurannya secara langsung menggunakan interpolasi bilinear.
+Seluruh bidang citra dipertahankan, termasuk latar dan posisi awal biji.
+Konfigurasi ini menjadi acuan untuk menilai pengaruh gabungan tahapan PCD.
+
+\subsubsection{Eksperimen 1 dengan segmentasi dan peningkatan kontras lokal}
+Segmentasi kromatik CIELAB dan morfologi skala-adaptif digunakan untuk
+memisahkan biji dari latar. Area di sekitar biji kemudian dipotong menjadi
+ROI persegi. Kontras lokal pada permukaan biji ditingkatkan menggunakan
+CLAHE sebelum latar diganti dengan warna abu-abu netral. Konfigurasi ini
+menjadi acuan bagi ketiga variasi PCD berikutnya.
+
+\subsubsection{Eksperimen 2 dengan ablasi CLAHE}
+Eksperimen ini menonaktifkan CLAHE dan mempertahankan seluruh tahapan lain
+pada Eksperimen 1. Perbandingan kedua konfigurasi digunakan untuk menilai
+kontribusi peningkatan kontras lokal terhadap klasifikasi dan kalibrasi prediksi.
+
+\subsubsection{Eksperimen 3 dengan normalisasi iluminasi dan kromatisitas}
+Untuk mengurangi variasi tampilan biji akibat pencahayaan, koreksi gamma
+adaptif dan penyesuaian kanal $b^{*}$ diterapkan sebelum CLAHE. Nilai
+\textit{clip limit} dan bobot pencampuran CLAHE juga diturunkan. Perbandingan
+dengan Eksperimen 1 mengukur pengaruh gabungan seluruh penyesuaian tersebut.
+
+\subsubsection{Eksperimen 4 dengan pembatasan skala ROI}
+Pemotongan yang terlalu rapat dapat membuat fragmen kecil tampak sebesar biji
+belah setelah citra diubah ukurannya. Untuk membatasi pembesaran tersebut,
+panjang sisi ROI pada Eksperimen 1 diberi batas minimum sebesar 45\% dari
+sisi terpendek citra asli. Tahapan lainnya tetap sama.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Konfigurasi prapemrosesan pada kelima eksperimen}
+  \label{tab:konfigurasi-pcd}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lccccc}
+    \hline
+    Komponen & \textit{Baseline} & Exp 1 & Exp 2 & Exp 3 & Exp 4 \\
+    \hline
+    Segmentasi CIELAB & -- & Ya & Ya & Ya & Ya \\
+    Morfologi skala-adaptif & -- & Ya & Ya & Ya & Ya \\
+    Ekstraksi ROI & -- & Ya & Ya & Ya & Ya \\
+    Normalisasi iluminasi & -- & -- & -- & Ya & -- \\
+    Koreksi kanal $b^{*}$ & -- & -- & -- & Ya & -- \\
+    CLAHE & -- & Ya & -- & Ya & Ya \\
+    \quad \textit{Clip limit} & -- & 1,6 & -- & 1,4 & 1,6 \\
+    \quad Bobot pencampuran & -- & 0,75 & -- & 0,65 & 0,75 \\
+    Netralisasi latar & -- & Ya & Ya & Ya & Ya \\
+    Batas minimum sisi ROI 45\% & -- & -- & -- & -- & Ya \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Rancangan Eksperimen 3 dan 4 dikembangkan setelah meninjau kesalahan prediksi
+pada citra uji berlatar hitam dari eksperimen sebelumnya. Oleh karena itu,
+perbandingan kedua variasi tersebut dengan Eksperimen 1 bersifat eksploratif.
+
+Fig.~\ref{fig:perbandingan-pcd} memperlihatkan pengaruh setiap konfigurasi pada
+citra latih yang sama dalam setiap baris. Perubahan kontras dapat diamati
+dengan membandingkan kolom Exp 1 dan Exp 2, sedangkan pengaruh batas minimum
+ukuran ROI terlihat pada baris pecah di kolom Exp 1 dan Exp 4.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=.96\linewidth]{perbandingan-prapemrosesan.png}
+  \caption{Perbandingan citra masukan dari lima konfigurasi prapemrosesan untuk empat kelas mutu biji mete.}
+  \label{fig:perbandingan-pcd}
+\end{figure}
+\FloatBarrier
+
+\subsection{Metode Pengolahan Citra Digital}
+
+Pada Eksperimen 1--4, lokasi biji ditentukan pada salinan citra beresolusi
+rendah, sedangkan area biji dipotong dari citra asli agar detail permukaannya
+tetap tersedia. Tahapan berikut disajikan sesuai urutan pemrosesan.
+Normalisasi warna dan peningkatan kontras diterapkan sesuai konfigurasi
+pada Tabel~\ref{tab:konfigurasi-pcd}.
+
+\subsubsection{Segmentasi kromatik CIELAB}
+Citra diperkecil menjadi $512 \times 512$ piksel, dihaluskan dengan filter
+median dan Gaussian berukuran $5 \times 5$ piksel, lalu dikonversi ke CIELAB.
+Warna latar diperkirakan dari pita tepi selebar 8\% pada keempat sisi citra.
+Median warna pada tepi kiri dan kanan diinterpolasi secara horizontal,
+sedangkan median pada tepi atas dan bawah diinterpolasi secara vertikal.
+Kedua hasil digabungkan dengan bobot 55\% dan 45\%, lalu dihaluskan dengan
+filter Gaussian untuk memperkirakan warna latar di setiap posisi.
+
+Setiap piksel dibandingkan dengan perkiraan latar pada posisi yang sama.
+Piksel yang lebih kuning atau lebih merah daripada latar mendapat skor \textit{saliency} lebih tinggi. Jika median $L^{*}$ latar kurang dari 45 pada
+skala 0--100, piksel yang lebih terang daripada latar juga mendapat tambahan
+skor. Kontribusi kecerahan ini diperkecil pada piksel yang kurang berwarna
+untuk meredam pengaruh pantulan cahaya. Pada latar lainnya, skor tambahan
+diberikan pada piksel yang lebih gelap dari latar dengan selisih $L^{*}$
+lebih dari 40 dan nilai $b^{*}>-4$ agar bercak gelap pada biji tetap terdeteksi.
+
+Dua ambang ditentukan dari sebaran skor di tepi citra. Piksel yang mencapai
+ambang tinggi menjadi titik awal objek. Area objek kemudian diperluas ke
+piksel terhubung yang mencapai ambang rendah. Jika tidak ada titik awal,
+persentil ke-98,5 dan ke-96,5 dari skor di bagian dalam citra digunakan
+sebagai ambang tinggi dan rendah. Hasilnya berupa \textit{mask} biner yang menandai
+perkiraan lokasi biji.
+
+\subsubsection{Morfologi skala-adaptif}
+\textit{Mask} dibersihkan menggunakan operasi \textit{opening} pada
+Persamaan~\eqref{eq:morph-open-close} dengan elemen elips $5 \times 5$ piksel.
+Piksel yang terhubung dalam delapan arah dikelompokkan menjadi komponen.
+Komponen dengan luas minimal 25 piksel dinilai berdasarkan luas, rata-rata
+skor \textit{saliency}, dan kedekatannya dengan pusat citra. Komponen dengan
+skor tertinggi dipilih sebagai objek utama.
+
+Untuk menutup celah pada kontur, operasi \textit{closing} menggunakan elemen
+elips dengan diameter sekitar 10\% dari sisi terpanjang kotak pembatas objek.
+Diameter disesuaikan ke bilangan ganjil antara 5 dan 15 piksel. Dengan cara
+ini, ukuran elemen mengikuti ukuran biji yang terdeteksi. Lubang yang masih
+tersisa di dalam kontur kemudian diisi.
+
+\subsubsection{Ekstraksi dan pembatasan skala ROI}
+Koordinat kotak pembatas dipetakan kembali ke citra asli. Area potong berbentuk
+persegi dipusatkan pada kotak tersebut dengan tambahan ruang sebesar 18\%
+dari sisi terpanjang di setiap ujungnya. Jika panjang sisi terpanjang kotak
+adalah $d$, panjang sisi ROI sebelum pembulatan dapat dinyatakan sebagai
+\begin{equation}
+  L_{\mathrm{ROI}}=\max(1{,}36d,\;L_{\min}).
+  \label{eq:roi-side}
+\end{equation}
+Pada Eksperimen 1--3, batas minimum $L_{\min}$ adalah 96 piksel. Pada
+Eksperimen 4, batas ini dinaikkan menjadi 45\% dari sisi terpendek citra
+asli, yaitu 1.382 piksel setelah pembulatan. Batas tersebut memperluas area
+potong hanya jika ukuran awalnya lebih kecil dari batas minimum. Citra dan
+\textit{mask} dipotong pada koordinat yang sama, lalu diubah ukurannya menjadi
+$224 \times 224$ piksel.
+
+\subsubsection{Normalisasi iluminasi dan kromatisitas}
+Khusus pada Eksperimen 3, piksel di dalam \textit{mask} digunakan untuk menentukan
+koreksi pencahayaan dan warna pada ROI. Tahap ini menggunakan pengodean
+CIELAB 8-bit OpenCV dengan rentang 0--255 per kanal. Jika terdapat sedikitnya
+50 piksel objek, persentil ke-90 kanal kecerahan digunakan sebagai acuan.
+Jika nilainya melebihi 20, koreksi gamma adaptif diarahkan agar nilai tersebut
+mendekati 212. Nilai gamma dibatasi antara 0,65 dan 1,35.
+
+Setelah koreksi kecerahan, piksel objek pada atau di atas persentil ke-80
+kanal kecerahan digunakan untuk memperkirakan rona bagian terang biji.
+Jika tersedia sedikitnya 15 piksel tersebut, kanal $b^{*}$ digeser sebesar
+setengah selisih antara nilai target 142 dan median kanal tersebut pada
+bagian terang. Besar pergeseran dibatasi hingga delapan tingkat ke arah
+biru atau kuning.
+
+\subsubsection{Peningkatan kontras lokal}
+Pada Eksperimen 1, 3, dan 4, CLAHE~\cite{zuiderveld1994} diterapkan pada
+kanal kecerahan dengan membagi ROI menjadi $4 \times 4$ ubin. Hasil CLAHE
+dicampur dengan kanal kecerahan sebelum perataan histogram. Pada Eksperimen
+1 dan 4, hasil CLAHE menyumbang 75\% dan kanal masukan menyumbang 25\%.
+Pada Eksperimen 3, bobot tersebut menjadi 65\% dan 35\% setelah normalisasi
+iluminasi dan kromatisitas. Eksperimen 2 langsung menggunakan ROI hasil
+pemotongan untuk tahap berikutnya.
+
+\subsubsection{Netralisasi latar belakang}
+\textit{Mask} dihaluskan dengan filter Gaussian $3 \times 3$ piksel dengan simpangan
+baku 0,8 piksel. \textit{Mask} yang telah dihaluskan menentukan proporsi warna citra
+dan warna abu-abu netral dengan nilai RGB $(205,205,205)$ pada setiap piksel.
+Bagian dalam \textit{mask} mempertahankan tampilan objek, sedangkan bagian luar diisi
+warna netral. Peralihan bertahap di sepanjang tepi \textit{mask} mengurangi batas
+warna yang tajam antara biji dan latar pengganti.
+
+Tabel~\ref{tab:parameter-pcd} merangkum parameter pengolahan citra yang
+digunakan pada Eksperimen 1--4. Parameter khusus tiap konfigurasi, termasuk
+bobot pencampuran CLAHE, tercantum pada Tabel~\ref{tab:konfigurasi-pcd}.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Parameter pengolahan citra digital pada Eksperimen 1--4}
+  \label{tab:parameter-pcd}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{lll}
+    \hline
+    Tahap & Parameter & Nilai \\
+    \hline
+    Segmentasi CIELAB & Resolusi kerja & $512 \times 512$ piksel \\
+    & Filter median dan Gaussian & $5 \times 5$ piksel \\
+    & Lebar pita tepi & 8\% dari panjang sisi \\
+    & Bobot horizontal dan vertikal & 55\% dan 45\% \\
+    & Ambang latar gelap & $L^{*}$ median di bawah 45 \\
+    \hline
+    Morfologi & Elemen elips untuk \textit{opening} & $5 \times 5$ piksel \\
+    & Konektivitas dan luas minimum & 8 arah dan 25 piksel \\
+    & Diameter elips untuk \textit{closing} & 10\% dari sisi terpanjang objek \\
+    & Rentang diameter & 5--15 piksel, ganjil \\
+    \hline
+    Ekstraksi ROI & Margin pada tiap sisi & 18\% dari sisi terpanjang objek \\
+    & Sisi minimum (Exp 1--3) & 96 piksel \\
+    & Sisi minimum (Exp 4) & 45\% dari sisi terpendek citra \\
+    & Resolusi keluaran & $224 \times 224$ piksel \\
+    \hline
+    Normalisasi (Exp 3) & Target persentil ke-90 kecerahan & 212 pada skala 0--255 \\
+    & Rentang gamma & 0,65--1,35 \\
+    & Target median $b^{*}$ bagian terang & 142 pada skala 0--255 \\
+    & Koreksi $b^{*}$ & 50\% dari selisih, maksimum 8 \\
+    \hline
+    CLAHE (Exp 1, 3, 4) & Susunan ubin & $4 \times 4$ ubin \\
+    \hline
+    Netralisasi latar & Filter Gaussian pada \textit{mask} & $3 \times 3$ piksel, $\sigma=0{,}8$ piksel \\
+    & Warna latar RGB & $(205,205,205)$ \\
+    \hline
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+\subsection{Pelatihan dan Kalibrasi Model}
+
+Setiap eksperimen menggunakan ConvNeXt-Tiny~\cite{liu2022} dengan bobot awal
+hasil pelatihan pada ImageNet-1K. Lapisan keluaran diganti dengan lapisan
+linear yang menghasilkan empat skor kelas (\textit{logit}). Selama pelatihan,
+bobot konvolusi awal dan tiga tahap pertama ekstraksi fitur dibekukan.
+Pembaruan bobot hanya dilakukan pada lapisan transisi menuju tahap keempat,
+tahap keempat, dan \textit{classification head}. Dengan demikian, model tetap menggunakan
+fitur awal hasil prapelatihan sambil menyesuaikan fitur tingkat lanjut untuk
+membedakan empat kelas mutu biji mete.
+
+Citra RGB berukuran $224 \times 224$ piksel dinormalisasi menggunakan rerata
+dan simpangan baku tiap kanal ImageNet. Transformasi ini diterapkan pada
+data latih, validasi, dan uji tanpa augmentasi acak. Setiap model dilatih
+dengan konfigurasi pada Tabel~\ref{tab:pelatihan-convnext}. Nilai awal \textit{learning rate}
+untuk \textit{classification head} lebih tinggi daripada untuk ekstraktor fitur.
+Keduanya diturunkan secara bertahap mengikuti kurva kosinus.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Konfigurasi pelatihan ConvNeXt-Tiny pada kelima eksperimen}
+  \label{tab:pelatihan-convnext}
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{ll}
+    \hline
+    Parameter & Nilai \\
+    \hline
+    Jumlah \textit{epoch} & 20 \\
+    \textit{Batch size} & 16 citra \\
+    \textit{Optimizer} & AdamW \\
+    \textit{Weight decay} & 0,05 \\
+    \textit{Learning rate} awal ekstraktor fitur & $3 \times 10^{-5}$ \\
+    \textit{Learning rate} awal \textit{classification head} & $1 \times 10^{-4}$ \\
+    \textit{Learning rate scheduler} & \textit{Cosine annealing} \\
+    \textit{Learning rate} minimum & $1 \times 10^{-6}$ \\
+    \textit{Loss function} & \textit{Cross-entropy} \\
+    \textit{Label smoothing} & 0,10 \\
+    \textit{Random seed} & 42 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Selama pelatihan, \textit{label smoothing} diterapkan sesuai
+Persamaan~\eqref{eq:label-smoothing}. Pada akhir setiap \textit{epoch}, model dievaluasi
+pada 80 citra validasi tanpa \textit{label smoothing}. Bobot dari
+\textit{epoch} dengan nilai \textit{negative log-likelihood} (NLL) validasi terendah
+dipilih untuk setiap eksperimen. Jika selisih NLL tidak melebihi $10^{-6}$,
+model dengan Macro-F1 validasi lebih tinggi dipilih.
+
+Probabilitas prediksi model terpilih dikalibrasi menggunakan
+\textit{temperature scaling}~\cite{guo2017} sesuai Persamaan~\eqref{eq:temp-scaling}.
+Untuk setiap model, nilai suhu $T$ yang meminimalkan NLL dicari pada 80 citra
+validasi yang sama. Pencarian awal mencakup 400 nilai suhu antara 0,20 dan
+10 pada skala logaritmik, kemudian diperhalus dengan 500 nilai di sekitar
+suhu terbaik. Suhu terpilih diterapkan pada seluruh citra uji tanpa
+menyesuaikan kembali bobot model atau mengubah urutan skor kelas.
+
+\FloatBarrier
+\subsection{Evaluasi Kinerja}
+
+Kelima model dievaluasi pada 200 citra berlatar hitam yang sama, dengan 50
+citra per kelas. Kelas dengan probabilitas tertinggi digunakan sebagai hasil
+prediksi. Akurasi menyatakan proporsi seluruh citra yang diklasifikasikan
+dengan benar, sedangkan Macro-F1 memberikan bobot yang sama pada skor F1
+setiap kelas sesuai Persamaan~\eqref{eq:macro-f1}. Untuk mengetahui kelas
+yang sering tertukar, prediksi juga disajikan dalam \textit{confusion matrix}
+dan ditelaah melalui presisi serta \textit{recall} tiap kelas.
+
+Kualitas probabilitas prediksi diukur menggunakan NLL dan skor Brier
+multikelas pada Persamaan~\eqref{eq:nll-brier}. NLL memberi penalti besar
+ketika model memberikan probabilitas sangat rendah pada kelas yang benar.
+Skor Brier memperhitungkan selisih antara probabilitas prediksi dan label
+sebenarnya pada keempat kelas.
+
+Kesesuaian antara tingkat kepercayaan model dan ketepatan prediksi diukur
+dengan \textit{expected calibration error} (ECE) pada Persamaan~\eqref{eq:ece}.
+Probabilitas tertinggi setiap citra dikelompokkan ke dalam sepuluh interval
+sama lebar dari 0 hingga 1. Pada setiap interval, selisih absolut antara
+rata-rata tingkat kepercayaan dan akurasi dibobot menurut proporsi citra
+dalam interval tersebut. Nilai NLL, skor Brier, dan ECE yang lebih rendah
+menunjukkan kinerja yang lebih baik pada ukuran masing-masing.
+
+Untuk menilai apakah kalibrasi pada latar putih dan biru juga bermanfaat
+pada latar hitam, NLL dan ECE data uji dibandingkan sebelum ($T=1$) dan
+sesudah kalibrasi. Skor Brier dihitung setelah kalibrasi. Akurasi dan
+Macro-F1 cukup dihitung sekali karena pembagian seluruh skor kelas dengan
+suhu positif tidak mengubah kelas yang diprediksi.
+
+\FloatBarrier
+\section{Hasil dan Pembahasan}
+
+\subsection{Hasil Pelatihan Model}
+
+Tabel~\ref{tab:hasil-latih} merangkum kinerja setiap model pada \textit{epoch} terpilih
+dari 20 \textit{epoch} pelatihan. \textit{Training loss} dan \textit{validation loss} dihitung dengan
+\textit{label smoothing}. Pemilihan bobot didasarkan pada NLL validasi tanpa
+\textit{label smoothing} sebelum kalibrasi.
+
+\begin{table}[!htb]
+\centering
+\caption{Kinerja pada \textnormal{\textit{epoch}} dengan NLL validasi terendah}
+\label{tab:hasil-latih}
+\small
+\begin{tabular}{lrrrrr}
+\hline
+& & \multicolumn{2}{c}{\textit{Loss}} & NLL & Akurasi \\
+Model & \textit{Epoch} & Latih & Validasi & validasi & latih (\%) \\
+\hline
+\textit{Baseline} & 20 & 0,3784 & 0,4044 & 0,1482 & 99,69 \\
+Exp 1 & 20 & 0,3775 & 0,4144 & 0,1571 & 99,38 \\
+Exp 2 & 11 & 0,3847 & 0,4131 & 0,1535 & 100,00 \\
+Exp 3 & 11 & 0,3839 & 0,4195 & 0,1598 & 100,00 \\
+Exp 4 & 16 & 0,3744 & 0,4275 & 0,1749 & 100,00 \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Baseline} dan Exp 1 mencapai NLL validasi terendah pada \textit{epoch} terakhir.
+Pada Exp 2 dan Exp 3, akurasi latih sudah mencapai 100\% pada \textit{epoch} ke-11.
+Sembilan \textit{epoch} berikutnya tidak lagi menurunkan NLL validasi di bawah
+nilai tersebut. Pada Exp 4, pola serupa terlihat setelah \textit{epoch} ke-16.
+Akurasi latih saja belum cukup untuk menentukan kapan model memberikan
+probabilitas terbaik pada data validasi.
+
+\subsection{Perbandingan Kinerja Klasifikasi}
+
+Tabel~\ref{tab:hasil-lintas} membandingkan akurasi pada 80 citra validasi
+berlatar putih dan biru dengan akurasi pada 200 citra uji berlatar hitam.
+Selisih dihitung dengan mengurangi akurasi validasi dengan akurasi uji
+dalam poin persentase.
+
+\begin{table}[!htb]
+\centering
+\caption{Kinerja klasifikasi pada latar validasi dan latar uji}
+\label{tab:hasil-lintas}
+\small
+\begin{tabular}{lrrrrr}
+\hline
+& Akurasi & Prediksi uji & Akurasi & Macro-F1 & Selisih \\
+Model & validasi (\%) & benar & uji (\%) & uji (\%) & akurasi \\
+\hline
+\textit{Baseline} & 98,75 & 146 & 73,00 & 70,63 & 25,75 \\
+Exp 1 & 98,75 & 158 & 79,00 & 78,62 & 19,75 \\
+Exp 2 & 97,50 & 157 & 78,50 & 78,14 & 19,00 \\
+Exp 3 & 97,50 & 154 & 77,00 & 76,54 & 20,50 \\
+Exp 4 & 96,25 & 159 & 79,50 & 79,24 & 16,75 \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Baseline} dan Exp 1 sama-sama mengenali 79 dari 80 citra validasi dengan
+benar. Pada latar hitam, Exp 1 mengenali 12 citra lebih banyak daripada
+\textit{baseline}. Exp 4 memiliki akurasi validasi terendah tetapi mencapai akurasi
+uji dan Macro-F1 uji tertinggi. Urutan kinerja pada latar yang dikenal
+selama pelatihan dengan demikian berbeda dari urutan pada latar hitam.
+Selisih tersebut juga dapat dipengaruhi oleh perbedaan sampel dan pencahayaan.
+
+\subsection{Analisis Kinerja Per Kelas}
+
+Perubahan terbesar terjadi pada kelas rusak (Tabel~\ref{tab:hasil-kelas}).
+Presisi \textit{baseline} pada kelas ini mencapai 100\% karena semua citra yang
+diprediksi rusak memang berlabel rusak. Namun, model hanya mengenali 16
+dari 50 citra rusak. Dalam penyortiran, 34 biji rusak akan lolos apabila
+semua prediksi selain kelas rusak diterima.
+
+\begin{table}[!htb]
+\centering
+\caption{Presisi, \textnormal{\textit{recall}}, dan F1 per kelas pada data uji (\%)}
+\label{tab:hasil-kelas}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\hline
+Model & Utuh & Belah & Pecah & Rusak \\
+\hline
+\textit{Baseline} & 92,1/70,0/79,5 & 66,7/96,0/78,7 & 63,5/94,0/75,8 & 100,0/32,0/48,5 \\
+Exp 1 & 88,2/60,0/71,4 & 79,3/92,0/85,2 & 71,2/84,0/77,1 & 81,6/80,0/80,8 \\
+Exp 2 & 90,6/58,0/70,7 & 74,2/92,0/82,1 & 70,0/84,0/76,4 & 87,0/80,0/83,3 \\
+Exp 3 & 87,5/56,0/68,3 & 72,3/94,0/81,7 & 68,9/84,0/75,7 & 88,1/74,0/80,4 \\
+Exp 4 & 93,8/60,0/73,2 & 78,0/92,0/84,4 & 68,3/82,0/74,5 & 85,7/84,0/84,8 \\
+\hline
+\end{tabular}
+\par\smallskip
+\footnotesize Setiap sel memuat presisi / \textit{recall} / F1 secara berurutan.
+\end{table}
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=.98\linewidth]{figures/confusion-matrix.pdf}
+  \caption{\textit{Confusion matrix} pada 200 citra uji berlatar hitam untuk (a) \textit{baseline} dan (b) Exp 4.}
+  \label{fig:matriks-uji}
+\end{figure}
+
+Fig.~\ref{fig:matriks-uji} memperlihatkan bahwa jumlah biji rusak yang
+diprediksi sebagai belah atau pecah turun dari 31 pada \textit{baseline} menjadi
+6 pada Exp 4. Secara keseluruhan, Exp 4 mengenali 26 citra rusak lebih
+banyak, tetapi kehilangan 5 prediksi benar pada kelas utuh, 2 pada belah,
+dan 6 pada pecah. Kenaikan bersih sebesar 13 prediksi benar dengan demikian
+berasal dari perbaikan pengenalan biji rusak. Pada Exp 4, kelas utuh
+paling sering terlewat, dengan 20 kesalahan dari 50 citra.
+
+\subsection{Analisis Pengaruh Pengolahan Citra Digital}
+
+Prediksi dipasangkan berdasarkan identitas citra uji. Pada
+Tabel~\ref{tab:perubahan-pcd}, kolom Pulih menghitung kesalahan model acuan
+yang diperbaiki oleh model pertama. Kolom Baru menghitung prediksi benar
+yang berubah menjadi salah. Selisih akurasi dan Macro-F1 dihitung sebelum
+pembulatan.
+
+\begin{table}[!htb]
+\centering
+\caption{Perubahan prediksi dan kinerja relatif terhadap model acuan}
+\label{tab:perubahan-pcd}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrr}
+\hline
+& & \multicolumn{2}{c}{Citra} & \multicolumn{2}{c}{Poin persentase} \\
+Perlakuan & Model vs. acuan & Pulih & Baru & $\Delta$ Akurasi & $\Delta$ Macro-F1 \\
+\hline
+Segmentasi dan CLAHE & Exp 1 vs. \textit{Baseline} & 32 & 20 & 6,00 & 7,99 \\
+Segmentasi tanpa CLAHE & Exp 2 vs. \textit{Baseline} & 33 & 22 & 5,50 & 7,51 \\
+Penambahan CLAHE & Exp 1 vs. Exp 2 & 6 & 5 & 0,50 & 0,48 \\
+Koreksi dan variasi CLAHE & Exp 3 vs. Exp 1 & 3 & 7 & -2,00 & -2,09 \\
+Batas ukuran ROI & Exp 4 vs. Exp 1 & 10 & 9 & 0,50 & 0,62 \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Pemisahan objek dan latar.} Tanpa CLAHE, Exp 2 sudah menghasilkan
+11 prediksi benar lebih banyak daripada \textit{baseline}. Perubahan ini mencakup
+segmentasi, morfologi, pemotongan ROI, dan netralisasi latar. Kontribusi
+masing-masing tahap belum dapat dipisahkan karena keempatnya diterapkan
+bersama.
+
+\textit{Peningkatan kontras.} Penambahan CLAHE pada Exp 1 menghasilkan
+satu prediksi benar tambahan dibandingkan Exp 2. Jumlah citra rusak yang
+dikenali tetap 40, tetapi jumlah citra dari kelas lain yang keliru
+diprediksi rusak meningkat dari 6 menjadi 9. Kenaikan akurasi keseluruhan
+ini disertai penurunan presisi pada kelas rusak.
+
+\textit{Koreksi pencahayaan dan warna.} Pada Exp 3, jumlah prediksi benar
+untuk kelas rusak turun dari 40 menjadi 37 dibandingkan Exp 1. Perubahan
+rona dan kecerahan berpotensi mengubah tampilan bercak, tetapi pengaruhnya
+belum dapat diisolasi karena parameter CLAHE juga berubah.
+
+\textit{Pembatasan ukuran ROI.} Dibandingkan Exp 1, Exp 4 memperbaiki
+10 kesalahan dan menimbulkan 9 kesalahan baru. Kedua model sama-sama
+menggolongkan delapan citra pecah sebagai belah. Kenaikan akurasi sebesar
+0,50 poin persentase belum menunjukkan bahwa batas minimum ROI mengatasi
+kekeliruan antara pecah dan belah yang mendasari rancangan ini.
+
+\subsection{Evaluasi Kalibrasi Probabilitas}
+
+Seluruh nilai suhu terpilih berada di bawah satu
+(Tabel~\ref{tab:hasil-kalibrasi}). Akibatnya, probabilitas kelas dengan skor
+tertinggi meningkat. Pada \textit{baseline}, rata-rata tingkat kepercayaan di data
+uji naik dari 68,36\% menjadi 93,11\%, sedangkan akurasinya tetap 73,00\%.
+Kenaikan kepercayaan ini disertai peningkatan NLL dan ECE.
+
+\begin{table}[!htb]
+\centering
+\caption{Kualitas probabilitas pada latar hitam sebelum dan sesudah kalibrasi}
+\label{tab:hasil-kalibrasi}
+\small
+\begin{tabular}{lrrrrrr}
+\hline
+& & \multicolumn{2}{c}{NLL} & \multicolumn{2}{c}{ECE} & Brier \\
+Model & $T$ & Sebelum & Sesudah & Sebelum & Sesudah & Sesudah \\
+\hline
+\textit{Baseline} & 0,201 & 0,7544 & 1,7386 & 0,1137 & 0,2079 & 0,4778 \\
+Exp 1 & 0,309 & 0,5262 & 0,5198 & 0,0966 & 0,1118 & 0,2832 \\
+Exp 2 & 0,394 & 0,5534 & 0,5261 & 0,0941 & 0,1061 & 0,3035 \\
+Exp 3 & 0,403 & 0,5662 & 0,5516 & 0,0938 & 0,1152 & 0,3211 \\
+Exp 4 & 0,379 & 0,5595 & 0,5839 & 0,0890 & 0,0891 & 0,3055 \\
+\hline
+\end{tabular}
+\end{table}
+
+NLL uji menurun pada Exp 1--3, tetapi ECE uji meningkat pada kelima
+konfigurasi. Pada Exp 4 kenaikannya sangat kecil, dari 0,0890 menjadi
+0,0891. Exp 4 memiliki ECE terendah sejak sebelum kalibrasi sehingga
+keunggulan ini tidak dapat dikaitkan dengan penyesuaian suhu. Setelah
+kalibrasi, Exp 1 menghasilkan NLL dan skor Brier terendah. NLL menilai
+probabilitas kelas sebenarnya, skor Brier mencakup seluruh kelas, sedangkan
+ECE mengukur kesesuaian tingkat kepercayaan dengan akurasi per interval.
+
+\subsection{Pembahasan dan Keterbatasan Penelitian}
+
+Perbedaan definisi kelas dan kondisi uji perlu dipertimbangkan ketika
+membaca hasil lintas penelitian (Tabel~\ref{tab:banding-studi}). Baitu
+dkk.~\cite{baitu2023} membedakan dua kategori berdasarkan warna, sedangkan
+Karnam dkk.~\cite{karnam2024} memisahkan dua orientasi biji belah. Penelitian
+ini menggunakan satu kelas belah dan menguji model pada latar yang berbeda
+dari latar pelatihan. Angka akurasi ketiga studi tidak dapat digunakan
+untuk menentukan peringkat model secara langsung.
+
+\begin{table}[!htb]
+\centering
+\caption{Perbedaan kategori mutu pada penelitian klasifikasi biji mete}
+\label{tab:banding-studi}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lllr}
+\hline
+Penelitian & Metode & Kategori mutu & Akurasi (\%) \\
+\hline
+Baitu dkk.~\cite{baitu2023} & \textit{Random forest} & Putih dan gosong & 99,80 \\
+Karnam dkk.~\cite{karnam2024} & YOLOv5 & Lima kelas, dua orientasi belah & 97,65 \\
+Penelitian ini & ConvNeXt-Tiny (Exp 4) & Utuh, belah, pecah, rusak & 79,50 \\
+\hline
+\end{tabular}
+\end{table}
+
+Pengujian hanya mencakup perpindahan dari latar putih dan biru ke hitam.
+Pengaruh warna latar belum dapat dipisahkan dari variasi pencahayaan
+dan posisi biji. Pemeriksaan SHA-256 menyaring berkas identik, tetapi
+belum memastikan bahwa foto berbeda dari biji fisik yang sama selalu
+berada dalam satu kelompok data. Selain itu, prediksi model terdahulu
+turut memengaruhi kurasi sampel sebelum pembagian data.
+
+Exp 3 dan Exp 4 dirancang setelah meninjau kesalahan pada latar hitam.
+Hasil keduanya bersifat eksploratif dan perlu diuji kembali pada sampel
+independen setelah konfigurasi ditetapkan. Setiap konfigurasi juga hanya
+dilatih dengan satu nilai \textit{seed}. Selisih satu prediksi benar antara
+Exp 1 dan Exp 4 belum cukup untuk menyimpulkan bahwa keunggulan Exp 4 akan
+bertahan pada pelatihan ulang. Pengujian lanjutan dapat menggilir warna
+latar uji, memisahkan sampel berdasarkan identitas fisik biji, dan mengulang
+pelatihan dengan beberapa nilai \textit{seed}.
+
+\FloatBarrier
+\section{Kesimpulan}
+
+Pada 200 citra uji berlatar hitam, ConvNeXt-Tiny dengan prapemrosesan dan
+pembatasan ukuran ROI (Exp 4) mencapai akurasi 79,50\% dan Macro-F1 79,24\%.
+Dibandingkan dengan \textit{baseline}, \textit{recall} kelas rusak meningkat
+dari 32\% menjadi 84\%, tetapi \textit{recall} kelas utuh turun dari 70\%
+menjadi 60\%. \textit{Temperature scaling} tidak menurunkan ECE uji pada
+kelima konfigurasi. Exp 4 hanya menghasilkan satu prediksi benar lebih banyak
+daripada Exp 1 sehingga manfaat pembatasan ukuran ROI masih perlu diuji
+pada sampel independen.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

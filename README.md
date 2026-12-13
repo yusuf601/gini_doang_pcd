@@ -1,5 +1,9 @@
 # Tilik Mete
 
+[Coba Tilik Mete di web](https://stirring-kulfi-1d4577.netlify.app/) untuk memeriksa kondisi satu biji mete dari foto.
+
+[Lihat presentasi (PDF)](ppt/Klasifikasi-Mutu-Mete.pptx.pdf) · [Baca makalah (PDF)](paper/main.pdf) · [Sumber LaTeX dan referensi](paper/)
+
 Repositori ini berisi frontend, backend, skrip demo, dan dataset. Model ONNX dan 2.200 foto di `data/` dilacak dengan Git LFS. Dua repositori terpisah menerima kode aplikasi melalui Git subtree.
 
 ## Mengambil proyek lengkap
