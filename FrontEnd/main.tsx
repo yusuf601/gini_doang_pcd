@@ -19,6 +19,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import "@fontsource-variable/outfit/index.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
+import uhoLogo from "./logo_uho.png";
+import diktiLogo from "./logo_dikti_berdampak.png";
 import "./style.css";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -96,6 +98,29 @@ function Result({ result }: { result: Prediction }) {
   );
 }
 
+function InspectionStatus() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div className="inspection">
+      <div className="inspection-mark" aria-hidden="true">
+        <img src="/simbol.svg" alt="" width="48" />
+      </div>
+      <h2>
+        Memeriksa <em>mete</em>
+      </h2>
+      <p>
+        {slow
+          ? "Masih menunggu respons server. Pemeriksaan pertama bisa memakan waktu lebih lama."
+          : "Hasil akan muncul di sini setelah foto selesai diproses."}
+      </p>
+    </div>
+  );
+}
+
 function App() {
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState<Panel>("info");
@@ -110,13 +135,16 @@ function App() {
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Prediction | null>(null);
-  function reset() {
+  function cancelInspection() {
     request.current++;
     active.current?.abort();
     active.current = null;
+    setBusy(false);
+  }
+  function reset() {
+    cancelInspection();
     upload.current = null;
     setResult(null);
-    setBusy(false);
     setPhoto("");
     setError("");
   }
@@ -375,12 +403,21 @@ function App() {
 
                 {photo ? (
                   <>
-                    <img
-                      className="preview"
-                      src={photo}
-                      alt="Foto pilihan Anda"
-                    />
-                    <button className="remove" onClick={reset}>
+                    <div className="photo-stage" aria-busy={busy}>
+                      <div className="photo-frame">
+                        <img
+                          className="preview"
+                          src={photo}
+                          alt="Foto pilihan Anda"
+                        />
+                        {busy && (
+                          <div className="scan-vignette" aria-hidden="true">
+                            <div className="scan-beam" />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <button className="remove" onClick={reset} disabled={busy}>
                       <X />
                       Hapus foto
                     </button>
@@ -400,16 +437,24 @@ function App() {
                       disabled={busy}
                       onClick={inspect}
                     >
-                      <Scan />
-                      {busy ? "Memeriksa…" : "Periksa foto"}
+                      {busy ? (
+                        <span className="waiting-dots" aria-hidden="true">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      ) : (
+                        <Scan />
+                      )}
+                      {busy ? "Memeriksa" : "Periksa foto"}
                     </button>
                   )}
                   <button
                     className={photo ? "pill capture" : "pill dark"}
-                    onClick={choose}
+                    onClick={busy ? cancelInspection : choose}
                   >
-                    <Upload />
-                    {photo ? "Ganti foto" : "Pilih foto"}
+                    {busy ? <X /> : <Upload />}
+                    {busy ? "Batalkan" : photo ? "Ganti foto" : "Pilih foto"}
                   </button>
                   {!photo && (
                     <button
@@ -424,7 +469,9 @@ function App() {
                 {!photo && <p className="drag">atau seret foto ke sini</p>}
               </div>
               <aside aria-live="polite">
-                {result ? (
+                {busy ? (
+                  <InspectionStatus />
+                ) : result ? (
                   <Result result={result} />
                 ) : (
                   <>
@@ -438,9 +485,8 @@ function App() {
                       </div>
                     ))}
                     <p role="status">
-                      {busy
-                        ? "Foto sedang diproses. Permintaan pertama bisa memerlukan waktu lebih lama."
-                        : "Foto dikirim ke server saat Anda memilih Periksa foto. Foto tidak disimpan setelah pemeriksaan."}
+                      Foto dikirim ke server saat Anda memilih Periksa foto.
+                      Foto tidak disimpan setelah pemeriksaan.
                     </p>
                     <a className="sample" href="/#kondisi">
                       Lihat contoh kondisi <ArrowRight />
@@ -453,11 +499,54 @@ function App() {
         )}
       </main>
       <footer>
-        <div className="wrap bar">
-          <img src="/logo-invers.svg" alt="Tilik Mete" />
-          <a href="#atas">
-            Kembali ke atas <ArrowUp />
-          </a>
+        <div className="wrap campus">
+          <div className="university">
+            <img
+              src={uhoLogo}
+              alt="Lambang Universitas Halu Oleo"
+              width="74"
+              height="74"
+            />
+            <div>
+              <strong>Universitas Halu Oleo</strong>
+              <p>Jurusan Informatika · Fakultas Teknik</p>
+            </div>
+          </div>
+          <img
+            className="dikti"
+            src={diktiLogo}
+            alt="Diktisaintek Berdampak"
+            width="1630"
+            height="481"
+          />
+        </div>
+        <div className="footer-base">
+          <div className="wrap footer-row">
+            <a
+              className="footer-brand"
+              href="/"
+              aria-label="Beranda Tilik Mete"
+            >
+              <img
+                src="/logo-invers.svg"
+                alt="Tilik Mete"
+                width="150"
+                height="33"
+              />
+            </a>
+            <div className="footer-links">
+              <a href="https://github.com/yusuf601/gini_doang_pcd/blob/main/paper/main.pdf">
+                Makalah <ArrowUpRight />
+              </a>
+              <a href="https://github.com/yusuf601/gini_doang_pcd">
+                GitHub <ArrowUpRight />
+              </a>
+            </div>
+            <a className="to-top" href="#atas" aria-label="Kembali ke atas">
+              <span>Kembali ke atas</span>
+              <ArrowUp />
+            </a>
+          </div>
         </div>
       </footer>
       <dialog
